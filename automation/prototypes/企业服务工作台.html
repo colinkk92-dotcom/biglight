@@ -193,7 +193,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 function q(id){return document.getElementById(id)}
 const CN={philippines:'菲律宾',indonesia:'印尼',thailand:'泰国',vietnam:'越南',malaysia:'马来西亚',singapore:'新加坡'};
 // 每行对应飞书价格主表一条明细项：编号/国家/大类/明细项/单位/成本价/对外价/周期
-const PRICES=[
+// 本地打开时用下面的示例数据；部署后会自动从 /api/prices 拉飞书真实数据覆盖（见文件末尾）
+let PRICES=[
   {id:'ID-001',co:'indonesia',cat:'主体注册',name:'公司主体注册(PT PMA)',unit:'项',cost:6000,price:9900,days:30},
   {id:'ID-002',co:'indonesia',cat:'主体注册',name:'注册资本代办',unit:'项',cost:1200,price:2200,days:5},
   {id:'ID-003',co:'indonesia',cat:'地址办公',name:'注册地址(年)',unit:'年',cost:1800,price:3300,days:1},
@@ -279,6 +280,10 @@ function calc(){
     </div>`;
 }
 q('q-tpl').value='reg_full'; applyTemplate(); // 默认演示：印尼·全包
+// 部署后：尝试从飞书拉真实价格；拉不到（本地打开/未部署）就继续用上面的示例数据
+fetch('/api/prices').then(r=>r.json()).then(d=>{
+  if(d && d.ok && Array.isArray(d.items) && d.items.length){ PRICES=d.items; changeCountry(); }
+}).catch(()=>{});
 
 // ---- AI 客服（脚本化示例）----
 const ANS={
