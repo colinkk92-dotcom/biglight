@@ -120,7 +120,7 @@
       <div class="card">
         <div class="row">
           <div><label>国家</label>
-            <select id="q-country" onchange="renderModules()">
+            <select id="q-country" onchange="changeCountry()">
               <option value="philippines">菲律宾</option>
               <option value="indonesia" selected>印尼</option>
               <option value="thailand">泰国</option>
@@ -137,7 +137,11 @@
               <option value="tm">商标申请包</option>
             </select></div>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;margin:2px 0 12px;cursor:pointer">
+          <input type="checkbox" onchange="toggleCost(this)" style="width:auto;accent-color:var(--brand)">
+          <span style="color:var(--mut);font-size:13px">显示成本 / 利润（仅内部看，客户报价不显示）</span></label>
         <div id="modlist"></div>
+        <div style="font-size:12px;color:var(--mut);margin-top:10px">数据来源：飞书「价格主表」（本原型用同一份示例数据演示）</div>
       </div>
       <div class="card" style="padding:0">
         <div id="quote-out"></div>
@@ -185,82 +189,96 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   b.classList.add('active');document.getElementById(b.dataset.v).classList.add('active');
 });
 
-// ---- 模块化报价（示例占位数据）----
+// ---- 模块化报价：数据 = 飞书「价格主表」同一份示例 ----
 function q(id){return document.getElementById(id)}
 const CN={philippines:'菲律宾',indonesia:'印尼',thailand:'泰国',vietnam:'越南',malaysia:'马来西亚',singapore:'新加坡'};
-// 每个明细项 = 最小可计费单元。price 示例占位；qtyable 表示可填数量；days 周期参考
-const MODULES=[
-  // 主体注册
-  {id:'reg',     cat:'主体注册', name:'公司主体注册',      price:9000,  days:30},
-  {id:'capital', cat:'主体注册', name:'实缴/注册资本代办',  price:2000,  days:5},
-  // 地址类（客户常常不需要——可单独取消）
-  {id:'addr',    cat:'地址 / 办公', name:'注册地址（年）',   price:3000,  days:1},
-  {id:'voffice', cat:'地址 / 办公', name:'虚拟办公室',       price:2500,  days:1},
-  // 秘书与合规
-  {id:'sec',     cat:'秘书 / 合规', name:'公司秘书（年）',   price:3500,  days:1},
-  {id:'tax',     cat:'秘书 / 合规', name:'税务登记 / 记账（年）', price:4800, days:10},
-  {id:'audit',   cat:'秘书 / 合规', name:'年审 / 年报',      price:2800,  days:15},
-  // 银行
-  {id:'bank',    cat:'银行', name:'银行开户协办',           price:3500,  days:14},
-  // 产品认证（按类别数量计）
-  {id:'cert',    cat:'产品认证', name:'产品认证（按类别）',  price:18000, days:45, qtyable:true},
-  // 商标（按类别数量计）
-  {id:'tm',      cat:'商标', name:'商标申请（按类别）',      price:6000,  days:90, qtyable:true},
+// 每行对应飞书价格主表一条明细项：编号/国家/大类/明细项/单位/成本价/对外价/周期
+const PRICES=[
+  {id:'ID-001',co:'indonesia',cat:'主体注册',name:'公司主体注册(PT PMA)',unit:'项',cost:6000,price:9900,days:30},
+  {id:'ID-002',co:'indonesia',cat:'主体注册',name:'注册资本代办',unit:'项',cost:1200,price:2200,days:5},
+  {id:'ID-003',co:'indonesia',cat:'地址办公',name:'注册地址(年)',unit:'年',cost:1800,price:3300,days:1},
+  {id:'ID-004',co:'indonesia',cat:'地址办公',name:'虚拟办公室',unit:'年',cost:1500,price:2750,days:1},
+  {id:'ID-005',co:'indonesia',cat:'秘书合规',name:'公司秘书(年)',unit:'年',cost:2000,price:3850,days:1},
+  {id:'ID-006',co:'indonesia',cat:'秘书合规',name:'税务记账(年)',unit:'年',cost:3000,price:5280,days:10},
+  {id:'ID-007',co:'indonesia',cat:'秘书合规',name:'年审/年报',unit:'项',cost:1600,price:3080,days:15},
+  {id:'ID-008',co:'indonesia',cat:'银行',name:'银行开户协办',unit:'项',cost:2000,price:3850,days:14},
+  {id:'ID-009',co:'indonesia',cat:'产品认证',name:'产品认证(按类别)',unit:'类别',cost:12000,price:19800,days:50},
+  {id:'ID-010',co:'indonesia',cat:'商标',name:'商标申请(按类别)',unit:'类别',cost:4000,price:7700,days:100},
+  {id:'PH-001',co:'philippines',cat:'主体注册',name:'公司主体注册(SEC)',unit:'项',cost:5500,price:9000,days:30},
+  {id:'PH-002',co:'philippines',cat:'主体注册',name:'注册资本代办',unit:'项',cost:1100,price:2000,days:5},
+  {id:'PH-003',co:'philippines',cat:'地址办公',name:'注册地址(年)',unit:'年',cost:1700,price:3000,days:1},
+  {id:'PH-004',co:'philippines',cat:'地址办公',name:'虚拟办公室',unit:'年',cost:1400,price:2500,days:1},
+  {id:'PH-005',co:'philippines',cat:'秘书合规',name:'公司秘书(年)',unit:'年',cost:1900,price:3500,days:1},
+  {id:'PH-006',co:'philippines',cat:'秘书合规',name:'税务记账(年)',unit:'年',cost:2700,price:4800,days:10},
+  {id:'PH-007',co:'philippines',cat:'秘书合规',name:'年审/年报',unit:'项',cost:1500,price:2800,days:15},
+  {id:'PH-008',co:'philippines',cat:'银行',name:'银行开户协办',unit:'项',cost:1900,price:3500,days:14},
+  {id:'PH-009',co:'philippines',cat:'产品认证',name:'产品认证(按类别)',unit:'类别',cost:11000,price:18000,days:45},
+  {id:'PH-010',co:'philippines',cat:'商标',name:'商标申请(按类别)',unit:'类别',cost:3500,price:6000,days:90},
+  {id:'TH-001',co:'thailand',cat:'主体注册',name:'公司主体注册',unit:'项',cost:6000,price:9500,days:30},
+  {id:'VN-001',co:'vietnam',cat:'主体注册',name:'公司主体注册',unit:'项',cost:5500,price:8500,days:28},
+  {id:'MY-001',co:'malaysia',cat:'主体注册',name:'公司主体注册',unit:'项',cost:6500,price:10000,days:25},
+  {id:'SG-001',co:'singapore',cat:'主体注册',name:'公司主体注册(ACRA)',unit:'项',cost:7000,price:11000,days:15},
 ];
-// 国家价格系数（示例）
-const CMUL={philippines:1,indonesia:1.1,thailand:0.95,vietnam:0.85,malaysia:1,singapore:1.2};
-// 模板 = 预先勾好的明细项（仍可任意增减）
+// 模板 = 预先勾好的明细项（按明细项名匹配当前国家，仍可任意增减）
 const TPL={
-  reg_full:{reg:1,addr:1,sec:1,bank:1,tax:1},
-  reg_lite:{reg:1},
-  cert:{cert:1},
-  tm:{tm:1},
+  reg_full:['公司主体注册(PT PMA)','公司主体注册(SEC)','公司主体注册','公司主体注册(ACRA)','注册地址(年)','公司秘书(年)','税务记账(年)','银行开户协办'],
+  reg_lite:['公司主体注册(PT PMA)','公司主体注册(SEC)','公司主体注册','公司主体注册(ACRA)'],
+  cert:['产品认证(按类别)'],
+  tm:['商标申请(按类别)'],
 };
-let SEL={reg:1,addr:1,sec:1}; // 当前勾选 {id:数量}
+let SEL={}, SHOWCOST=false;
+function curCo(){return q('q-country').value}
+function items(){return PRICES.filter(p=>p.co===curCo())}
+function getItem(id){return PRICES.find(p=>p.id===id)}
 
 function renderModules(){
-  const cats=[...new Set(MODULES.map(m=>m.cat))];
+  const its=items();
+  const cats=[...new Set(its.map(m=>m.cat))];
   q('modlist').innerHTML=cats.map(cat=>{
-    const items=MODULES.filter(m=>m.cat===cat).map(m=>{
-      const qty=SEL[m.id]||1;
-      return `<div class="mrow ${SEL[m.id]?'on':''}">
-        <input type="checkbox" ${SEL[m.id]?'checked':''} onchange="toggle('${m.id}',this.checked)">
-        <div class="mn">${m.name}<small>约 ${m.days} 工作日</small></div>
-        ${m.qtyable?`<input class="mq" type="number" min="1" value="${qty}" ${SEL[m.id]?'':'disabled'} onchange="setQty('${m.id}',this.value)">`:''}
-        <div class="mp">¥${cprice(m).toLocaleString()}</div></div>`;
+    const rows=its.filter(m=>m.cat===cat).map(m=>{
+      const on=!!SEL[m.id], qty=SEL[m.id]||1, qtyable=m.unit==='类别';
+      return `<div class="mrow ${on?'on':''}">
+        <input type="checkbox" ${on?'checked':''} onchange="toggle('${m.id}',this.checked)">
+        <div class="mn">${m.name}<small>约 ${m.days} 工作日${SHOWCOST?` · 成本 ¥${m.cost.toLocaleString()}`:''}</small></div>
+        ${qtyable?`<input class="mq" type="number" min="1" value="${qty}" ${on?'':'disabled'} onchange="setQty('${m.id}',this.value)">`:''}
+        <div class="mp">¥${m.price.toLocaleString()}</div></div>`;
     }).join('');
-    return `<div class="mcat">${cat}</div>${items}`;
+    return `<div class="mcat">${cat}</div>${rows}`;
   }).join('');
   calc();
 }
-function cprice(m){return Math.round(m.price*CMUL[q('q-country').value]);}
 function toggle(id,on){ if(on)SEL[id]=1; else delete SEL[id]; renderModules(); }
 function setQty(id,v){ SEL[id]=Math.max(1,+v||1); calc(); }
+function toggleCost(cb){ SHOWCOST=cb.checked; renderModules(); }
+function changeCountry(){ SEL={}; q('q-tpl').value=''; renderModules(); }
 function applyTemplate(){
-  const t=q('q-tpl').value; if(!t)return;
-  SEL=Object.assign({},TPL[t]); renderModules();
+  const t=q('q-tpl').value; if(!t)return; SEL={};
+  const names=TPL[t]; items().forEach(m=>{ if(names.includes(m.name)) SEL[m.id]=1; });
+  renderModules();
 }
 function calc(){
-  const c=q('q-country').value;
-  const chosen=MODULES.filter(m=>SEL[m.id]);
+  const chosen=Object.keys(SEL).map(getItem).filter(Boolean);
   if(!chosen.length){q('quote-out').innerHTML='<div class="empty">← 勾选左侧明细项，这里实时生成报价单</div>';return;}
-  let total=0,maxd=0;
+  let total=0,cost=0,maxd=0;
   const lines=chosen.map(m=>{
-    const qty=SEL[m.id]||1, sub=cprice(m)*qty; total+=sub; maxd=Math.max(maxd,m.days);
-    return `<div class="qline"><span>${m.name}${m.qtyable?` ×${qty}`:''}</span><span class="qx">¥${sub.toLocaleString()}</span></div>`;
+    const qty=SEL[m.id]||1, sub=m.price*qty, csub=m.cost*qty;
+    total+=sub; cost+=csub; maxd=Math.max(maxd,m.days);
+    return `<div class="qline"><span>${m.name}${m.unit==='类别'?` ×${qty}`:''}</span>
+      <span class="qx">¥${sub.toLocaleString()}${SHOWCOST?` <span style="color:var(--mut)">/ 成本 ${csub.toLocaleString()}</span>`:''}</span></div>`;
   }).join('');
+  const profit=total-cost, margin=total?Math.round(profit/total*100):0, co=curCo();
   q('quote-out').innerHTML=`
-    <div class="quote-h"><b>${CN[c]} · 定制报价</b>
-      <span style="font-size:12px;color:var(--mut)">${chosen.length} 个明细项</span></div>
+    <div class="quote-h"><b>${CN[co]} · 定制报价</b><span style="font-size:12px;color:var(--mut)">${chosen.length} 项</span></div>
     <div class="quote-b">
       ${lines}
-      <div class="qtot"><b>合计</b><span class="px">¥${total.toLocaleString()}</span></div>
-      <div class="kv" style="margin-top:10px"><span class="k">预计周期</span><span>约 ${maxd} 个工作日（并行）</span></div>
-      <div class="kv"><span class="k">付款方式</span><span>50% 预付 / 50% 交付前</span></div>
-      <div class="kv"><span class="k">归属对接人</span><span>${c==='philippines'?'Nancy':'你'}</span></div>
+      <div class="qtot"><b>对外报价合计</b><span class="px">¥${total.toLocaleString()}</span></div>
+      ${SHOWCOST?`<div class="kv" style="margin-top:8px"><span class="k">成本合计</span><span>¥${cost.toLocaleString()}</span></div>
+      <div class="kv"><span class="k">利润</span><span style="color:var(--ok);font-weight:700">¥${profit.toLocaleString()}（毛利 ${margin}%）</span></div>`:''}
+      <div class="kv" style="margin-top:8px"><span class="k">预计周期</span><span>约 ${maxd} 个工作日（并行）</span></div>
+      <div class="kv"><span class="k">归属对接人</span><span>${co==='philippines'?'Nancy':'你'}</span></div>
     </div>`;
 }
-renderModules();
+q('q-tpl').value='reg_full'; applyTemplate(); // 默认演示：印尼·全包
 
 // ---- AI 客服（脚本化示例）----
 const ANS={
